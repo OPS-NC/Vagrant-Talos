@@ -4,7 +4,7 @@
 
 # 🏠 🐧 Vagrant-Talos
 
-> **Un cluster Kubernetes immuable, piloté par API, sur VirtualBox** — `vagrant up` plus un script.
+> **Un cluster Kubernetes immuable, piloté par API, sur VirtualBox**, avec `vagrant up` plus un script.
 > Control plane unique ou HA à 3 CP derrière une VIP, puis une couche applicative complète (Cilium,
 > Envoy Gateway, Longhorn, Vault, PostgreSQL…).
 
@@ -14,7 +14,7 @@
 </p>
 
 Talos n'a **ni SSH, ni shell, ni gestionnaire de paquets** : l'OS est en lecture seule et tout passe
-par l'API `talosctl` depuis l'hôte. Vagrant ne fait donc que créer et démarrer les VM — toute la
+par l'API `talosctl` depuis l'hôte. Vagrant ne fait donc que créer et démarrer les VM ; toute la
 configuration du cluster est du `talosctl`, ce qui veut aussi dire qu'une montée de version est un
 échange d'image avec rollback automatique, pas une mise à jour de paquets.
 
@@ -38,7 +38,7 @@ export TALOSCONFIG="$PWD/_out/talosconfig" KUBECONFIG="$PWD/kubeconfig"
 > `git clone` simple le laisse **vide** et `./_k8s/install.sh` répond `No such file or directory`.
 > Sur un clone déjà fait : `git submodule update --init --recursive`.
 
-> ℹ️ **Il existe un lab jumeau, [Vagrant-KubeADM](https://github.com/OPS-NC/Vagrant-kubeadm)** —
+> ℹ️ **Il existe un lab jumeau, [Vagrant-KubeADM](https://github.com/OPS-NC/Vagrant-kubeadm)** :
 > même plan d'adressage, même couche applicative, modèle d'exploitation opposé : là-bas tu as une
 > Debian ordinaire avec SSH et `apt`, et tu conduis `kubeadm` toi-même. La couche applicative
 > reconnaît toute seule dans lequel des deux elle est montée, donc les mêmes commandes marchent des
@@ -78,11 +78,11 @@ git submodule update --remote _k8s          # le déplace sur le dernier commit 
 ```
 
 > ⚠️ **`git pull` ne met pas le sous-module à jour.** Il ne déplace que *ce* dépôt, `_k8s/` reste
-> sur le commit épinglé avant — tu exécuterais les commandes documentées contre une couche
+> sur le commit épinglé avant, et tu exécuterais les commandes documentées contre une couche
 > applicative plus ancienne.
 
 > ⚠️ **VirtualBox et KVM ne peuvent pas partager VT-x.** Module KVM chargé, `vagrant up` meurt sur
-> `VERR_VMX_IN_VMX_ROOT_MODE` — décharge-le d'abord :
+> `VERR_VMX_IN_VMX_ROOT_MODE`. Décharge-le d'abord :
 > [`DEPANNAGE.md`](DEPANNAGE.md#conflit-vt-x-décharger-kvm-avant-de-lancer-virtualbox).
 
 ---
@@ -99,7 +99,7 @@ git submodule update --remote _k8s          # le déplace sur le dernier commit 
 
 Les IP sont **déterministes** sans que rien ne soit écrit dans le guest : chaque VM a une MAC fixe
 et une **réservation DHCP** sur le réseau host-only VirtualBox, créée par le `Vagrantfile`. Chaque
-VM a 2 cartes — NIC1 = NAT VirtualBox (Internet) et NIC2 = host-only (cluster et API).
+VM a 2 cartes : NIC1 = NAT VirtualBox (Internet) et NIC2 = host-only (cluster et API).
 
 > ℹ️ **Nommage des interfaces** : depuis Talos 1.5, les cartes reçoivent des noms prévisibles
 > (`enp0s3`, `enp0s8`…), donc la carte host-only est `enp0s8` (NIC2 VirtualBox = bus PCI
@@ -149,7 +149,7 @@ Lues par `cluster-up.sh` mais absentes du modèle (toutes ont un défaut) : `VIP
 `CLUSTER_NAME` (`talos-lab`), `INSTALL_DISK` (`/dev/sda`), `OUT` (`_out`), `FORCE`.
 
 **Ce que coûte la topologie par défaut** : 3 × 4 Go + 3 × 2 Go = **18 Go de RAM**, 12 vCPU et
-~6 × 20 Go de disque. Un hôte de 16 Go ne peut pas la faire tourner — descends à
+~6 × 20 Go de disque. Un hôte de 16 Go ne peut pas la faire tourner : descends à
 `CONTROL_PLANES=1` / `WORKERS=1` (~6 Go), suffisant pour Talos lui-même et `platform-up.sh`, mais
 pas pour les addons de données (Longhorn réplique ×3, `observability/` veut des control planes de
 4 Go).
@@ -158,27 +158,27 @@ pas pour les addons de données (Longhorn réplique ×3, `observability/` veut d
 > n'affecte que `vagrant` : `cluster-up.sh` relit `lab.env` et attendrait des control planes
 > `.20`/`.30` jamais créés. Pour surcharger à la volée, passe la variable aux **deux** commandes.
 
-> 💡 **Crée `lab.env` quand même.** Sans lui, les deux lecteurs retombent sur leurs défauts internes
-> — alignés sur `v1.13.7` et `CNI=cilium`, mais tu perds l'image d'installation Image Factory
+> 💡 **Crée `lab.env` quand même.** Sans lui, les deux lecteurs retombent sur leurs défauts internes,
+> alignés sur `v1.13.7` et `CNI=cilium`, mais tu perds l'image d'installation Image Factory
 > (extensions iscsi), et avec elle Longhorn. Garde `CNI` et `KUBE_PROXY_REPLACEMENT` cohérents avec
 > ce que tu veux vraiment : `cluster-up.sh` décide ce que Talos pose au bootstrap,
 > `platform-up.sh` décide ce que Helm installe ensuite, et deux valeurs qui divergent donnent deux
 > CNI concurrents ou un cluster sans aucun routage de Services.
 
 > ☸️ **La version de Kubernetes ne suit pas celle de Talos.** Laissée vide (le défaut du modèle), le
-> cluster tourne sur la version que livre le binaire `talosctl` local — `v1.36.2` pour
-> `talosctl v1.13.7` — qui est toujours une version supportée par Talos. Mets
+> cluster tourne sur la version que livre le binaire `talosctl` local (`v1.36.2` pour
+> `talosctl v1.13.7`), qui est toujours une version supportée par Talos. Mets
 > `KUBERNETES_VERSION=1.36.3` pour l'épingler (un `v` en tête est toléré) ; `cluster-up.sh` en fait
 > un `gen config --kubernetes-version`, qui épingle les images du control plane et celle du kubelet.
 > Deux pièges : **rien ne valide la valeur** (`gen config` ne fait que templater des tags d'image,
 > donc une version qui n'existe pas produit une config qui valide parfaitement puis laisse les pods
-> statiques en `ErrImagePull`), et elle n'est **lue qu'à la génération de la config** — sur un
+> statiques en `ErrImagePull`), et elle n'est **lue qu'à la génération de la config** : sur un
 > cluster vivant, l'outil est `talosctl upgrade-k8s`
 > ([`talos/MISE-A-JOUR.md`](talos/MISE-A-JOUR.md#4-upgrade-de-kubernetes)).
 
 > 🌐 **`LAB_DOMAIN` a un défaut neutre** (`talos.lab.example.io`) parce que le dépôt est public. Les
 > manifestes de la couche applicative portent ce domaine et les scripts `*-up.sh` y substituent
-> `LAB_DOMAIN` à la volée, sans jamais réécrire un fichier versionné — voir
+> `LAB_DOMAIN` à la volée, sans jamais réécrire un fichier versionné ; voir
 > [k8s-playground — `LAB_DOMAIN`](https://github.com/OPS-NC/k8s-playground/blob/main/LISEZ-MOI.md#-lab_domain--le-domaine-des-ui).
 
 Le 1er control plane est toujours `talos-cp1` (`192.168.56.10`), et le nom de la VM VirtualBox est
@@ -207,7 +207,7 @@ Deux choses à ne jamais faire :
 
 > ⚠️ **Ne relance jamais `cluster-up.sh` sur un cluster déjà installé.** Son attente du mode
 > maintenance interroge les nodes en `--insecure`, ce qu'un node en mode sécurisé ne répond jamais.
-> L'attente est bornée (`WAIT_MAINTENANCE`, 300 s) puis échoue sur un message explicite — mais elle
+> L'attente est bornée (`WAIT_MAINTENANCE`, 300 s) puis échoue sur un message explicite, mais elle
 > a perdu cinq minutes et n'a rien appliqué. Pour agrandir un cluster vivant, voir le §6.1.
 
 > ⚠️ **Ne régénère jamais `_out/` (ni `FORCE=1`) sur un cluster vivant** : `gen config` produit de
@@ -253,10 +253,10 @@ kube-apiserver est la **VIP** `192.168.56.5`, en simple comme en HA. Quatre rema
 options :
 
 - **`--install-image` n'est pas optionnel.** Sans lui, tu installes l'installeur *classique*, sans
-  les extensions système — et Longhorn échoue plus tard sur `iscsiadm: not found`.
+  les extensions système, et Longhorn échoue plus tard sur `iscsiadm: not found`.
 - **`--kubernetes-version` est conditionnel.** Le `${VAR:+…}` n'ajoute l'option que si la variable
   est définie : la passer **vide** ne lève aucune erreur mais génère une config dont tous les champs
-  `image:` sont **commentés** — aucune épingle, ce qui n'est pas la même chose que le défaut.
+  `image:` sont **commentés** : aucune épingle, ce qui n'est pas la même chose que le défaut.
 - **Le patch CNI n'est pas optionnel non plus.** Un fichier par intention (`cni-cilium.yaml`,
   `cni-calico.yaml`, `cni-flannel.yaml`, `cni-none.yaml`) ; l'omettre laisse le CNI par défaut de
   Talos en place, sans le correctif VXLAN host-only (§8).
@@ -290,7 +290,7 @@ En HA, les autres CP rejoignent etcd automatiquement par la discovery. Si Talos 
 « bootstrap is not available yet », etcd finit encore son pré-état : réessaie.
 
 > ℹ️ La VIP ne sert **que** kube-apiserver (`:6443`). Pour l'**API Talos** (`-e/--endpoints`,
-> `:50000`), cible toujours des IP **réelles** de nodes, jamais la VIP — c'est la recommandation
+> `:50000`), cible toujours des IP **réelles** de nodes, jamais la VIP ; c'est la recommandation
 > Talos.
 
 ### 4.5 Kubeconfig et santé
@@ -334,14 +334,14 @@ Rien à déclarer : le **lab** est le dossier parent de `_k8s/` qui porte un `Va
 gagne toujours si besoin (`./_k8s/install.sh talos platform`, `--distro=talos`, `K8S_DISTRO`), et
 `LAB_DIR` reste la porte de sortie pour une arborescence inhabituelle.
 
-> ⚠️ **`TALOSCONFIG` et `KUBECONFIG` sont un autre sujet — eux sont vraiment nécessaires.** Les
+> ⚠️ **`TALOSCONFIG` et `KUBECONFIG` sont un autre sujet : eux sont bel et bien nécessaires.** Les
 > addons qui pilotent l'API Talos (`longhorn`, `local-path`) ont besoin de `TALOSCONFIG`, et tout ce
 > qui touche le cluster a besoin de `KUBECONFIG`. Rien ne les détecte pour toi.
 
 > ⚠️ **Cette couche attend `CNI=cilium`** (le défaut) : elle repose sur un Service `LoadBalancer`
 > qui obtient réellement une IP, ce que seule l'annonce L2/ARP de Cilium fournit ici. Avec
 > `flannel`, `calico` ou `none`, le Gateway reste en `EXTERNAL-IP <pending>` et aucune UI n'est
-> joignable — §8.
+> joignable (§8).
 
 Après le bootstrap, les nodes restent `NotReady` jusqu'à l'installation du CNI ; `platform-up.sh`
 s'en occupe à sa première étape.
@@ -351,8 +351,8 @@ s'en occupe à sa première étape.
 > ℹ️ **Toute cette sous-section ne concerne que `SELF_SIGNED=false`.** Avec le défaut,
 > `platform-up.sh` signe lui-même le wildcard avec `openssl` sous une AC locale : **aucun
 > enregistrement DNS public ni token Cloudflare nécessaire**, et le domaine n'a jamais à exister en
-> dehors de ta machine. Il suffit de faire résoudre le nom localement — une ligne `/etc/hosts`
-> pointant tes sous-domaines vers `192.168.56.200` — et éventuellement d'importer
+> dehors de ta machine. Il suffit de faire résoudre le nom localement, avec une ligne
+> `/etc/hosts` pointant tes sous-domaines vers `192.168.56.200`, et éventuellement d'importer
 > `_out/self-signed/ca.crt` pour faire taire l'avertissement du navigateur. Ne continue que si tu
 > possèdes un vrai domaine et veux un certificat reconnu publiquement.
 
@@ -370,7 +370,7 @@ dig +short argo.talos.lab.example.io                                  # doit ré
 ```
 
 > ⚠️ **Le proxy Cloudflare (nuage orange) ne peut pas fonctionner ici.** Il devrait joindre ton
-> origine depuis Internet, or `192.168.56.200` est une IP **privée**, non routable — en orange tu
+> origine depuis Internet, or `192.168.56.200` est une IP **privée**, non routable : en orange tu
 > obtiens un `522`. Reste en **DNS-only** : c'est **Envoy** qui termine TLS, pas Cloudflare, d'où le
 > besoin d'un certificat reconnu publiquement (point b).
 
@@ -383,11 +383,11 @@ l'existence du lab et son plan d'adressage. Sans DNS du tout, court-circuite la 
 **b) Un token d'API Cloudflare pour le challenge DNS-01.** Un wildcard ne peut pas être validé en
 HTTP-01 (Let's Encrypt ne peut pas joindre une IP privée), donc cert-manager prouve la propriété en
 écrivant un enregistrement `_acme-challenge`. Ça demande un token limité à `Zone/DNS/Edit` +
-`Zone/Zone/Read` sur **ta zone seulement** — un token `All zones` laisserait le lab réécrire le DNS
+`Zone/Zone/Read` sur **ta zone seulement** : un token `All zones` laisserait le lab réécrire le DNS
 de tous tes domaines. Comment le créer :
 [k8s-playground — `cert-manager/`](https://github.com/OPS-NC/k8s-playground/blob/main/cert-manager/LISEZ-MOI.md).
 
-Puis dans `lab.env` (gitignoré — **jamais** dans `lab.env.example`) :
+Puis dans `lab.env` (gitignoré, et **jamais** dans `lab.env.example`) :
 
 ```bash
 SELF_SIGNED=false                      # laisse le défaut (true) et rien de tout ça n'est lu
@@ -406,7 +406,7 @@ certificat (`kubectl -n envoy-gateway-system get certificate`).
 > suivant en redemande un neuf. Let's Encrypt production autorise **5 certificats par semaine pour
 > le même `*.<LAB_DOMAIN>`** : la 6e reconstruction échoue sur `429 rateLimited` et le lab reste
 > **sans TLS** jusqu'à ce que la fenêtre de 168 h glisse. Utilise `prod` sur un lab stable, pas
-> pendant que tu itères — et sauvegarde le wildcard **avant** un destroy :
+> pendant que tu itères, et sauvegarde le wildcard **avant** un destroy :
 > ```bash
 > kubectl -n envoy-gateway-system get secret wildcard-<ton-domaine-en-tirets>-tls \
 >   -o yaml > _out/wildcard-tls.backup.yaml     # contient la clé privée : _out/ est gitignoré
@@ -433,7 +433,7 @@ git submodule update --remote _k8s        # ou : sauter au dernier k8s-playgroun
 ```
 
 > ⚠️ **VirtualBox 7.x ne nettoie pas toujours après un `destroy`**, et le `up` suivant échoue alors
-> sur `VERR_ALREADY_EXISTS`. Purge les résidus avec `./talos/virtualbox-cleanup.sh` — précautions
+> sur `VERR_ALREADY_EXISTS`. Purge les résidus avec `./talos/virtualbox-cleanup.sh` ; précautions
 > dans [`DEPANNAGE.md`](DEPANNAGE.md#vagrant-up-échoue-après-un-destroy-résidus-virtualbox).
 
 ### 6.1 Ajouter des workers à chaud (sans casser le cluster)
@@ -460,7 +460,7 @@ for n in 4 5; do
 done
 ```
 
-Les workers rejoignent ensuite tout seuls — leur config pointe déjà la VIP. Ajouter des **control
+Les workers rejoignent ensuite tout seuls : leur config pointe déjà la VIP. Ajouter des **control
 planes** suit la même logique (`controlplane.yaml`, hostname `talos-cp<N>`) ; ils rejoignent etcd par
 la discovery, **sans** rejouer `bootstrap`.
 
@@ -473,7 +473,7 @@ la discovery, **sans** rejouer `bootstrap`.
 
 - **Pas de SSH** → un *communicateur factice* (dans le `Vagrantfile`) répond « prêt » immédiatement
   pour que `vagrant up` ne bloque pas. Corollaire : `vagrant up` qui rend la main n'est **pas** un
-  signe que les nodes sont prêts — toute la vraie attente est dans `cluster-up.sh`.
+  signe que les nodes sont prêts : toute la vraie attente est dans `cluster-up.sh`.
 - **Pas de box Talos** → on part de la box vide `pace/empty` et on démarre sur l'ISO
   `metal-amd64.iso` (lecteur DVD SATA, BIOS, disque de boot puis DVD).
 - **IP déterministes** → MAC fixe par VM + réservations DHCP host-only
@@ -502,7 +502,7 @@ Références : [Talos Linux](https://www.talos.dev/) ·
 
 `CNI` (dans `lab.env`) exprime une **intention**, lue à deux endroits : `talos/cluster-up.sh`
 applique le patch `talos/cni-<CNI>.yaml`, qui remplit `cluster.network.cni` dans la config du
-control plane, et `./_k8s/platform-up.sh` installe le CNI via Helm dans tous les cas sauf flannel —
+control plane, et `./_k8s/platform-up.sh` installe le CNI via Helm dans tous les cas sauf flannel,
 que **Talos** pose lui-même au `bootstrap`, sans `kubectl`, depuis un manifeste interne.
 
 | `CNI=` | Patch Talos | Qui installe | IP de `LoadBalancer` | Couche `_k8s/` |
@@ -538,18 +538,18 @@ kubectl -n kube-system exec ds/cilium -c cilium-agent -- cilium-dbg status --ver
 ```
 
 `platform-up.sh` installe alors Cilium avec `kubeProxyReplacement=true` plus
-`k8sServiceHost=<VIP> k8sServicePort=6443` — obligatoire, puisque sans kube-proxy plus rien ne
+`k8sServiceHost=<VIP> k8sServicePort=6443`, obligatoire puisque sans kube-proxy plus rien ne
 provisionne la ClusterIP de l'apiserver et que l'agent ne pourrait pas s'amorcer par
 `kubernetes.default`.
 
 > ⚠️ **`KUBE_PROXY_REPLACEMENT=true` exige `CNI=cilium`**, et `cluster-up.sh` refuse toute autre
-> combinaison — comme `make validate-talos`. Rien d'autre ici ne remplace kube-proxy : sans lui
+> combinaison, comme `make validate-talos`. Rien d'autre ici ne remplace kube-proxy : sans lui
 > *et* sans remplacement, **aucune ClusterIP ne répond**, CoreDNS compris.
 
 > ⚠️ **Les deux se décident au bootstrap et ne sont pas des interrupteurs à chaud.** Comme `CNI`, la
 > valeur n'est lue qu'à la **génération** de la config : la changer contre un `_out/` existant ne
 > fait rien, et la changer sur un cluster vivant n'est pas supporté. `vagrant destroy -f`, puis
-> reconstruis — deux CNI coexistants se disputent le réseau de pods.
+> reconstruis : deux CNI coexistants se disputent le réseau de pods.
 
 > ℹ️ **Pourquoi la VIP et pas KubePrism.** La page Talos de Cilium suggère
 > `k8sServiceHost=localhost k8sServicePort=7445` (KubePrism, activé par défaut dans la config
@@ -558,14 +558,14 @@ provisionne la ClusterIP de l'apiserver et que l'agent ne pourrait pas s'amorcer
 > seul chemin de code. KubePrism reste disponible si tu veux basculer.
 
 > ⚠️ **Calico ne peut pas annoncer d'IP de `LoadBalancer`.** Il ne sait le faire qu'en **BGP**, ce
-> qui suppose un routeur pair — inexistant sur un réseau host-only VirtualBox. Avec `CNI=calico` il
+> qui suppose un routeur pair, inexistant sur un réseau host-only VirtualBox. Avec `CNI=calico` il
 > faut donc **installer MetalLB** (mode L2) ; `platform-up.sh` retire aussi le
 > `loadBalancerClass: io.cilium/l2-announcer` propre à Cilium d'`Envoy-Proxy.yml` pour qu'un autre
 > annonceur puisse prendre le relais. Procédure complète :
 > [k8s-playground `calico/`](https://github.com/OPS-NC/k8s-playground/blob/main/calico/LISEZ-MOI.md).
 
 > ⚠️ Quel que soit le CNI, **épingle l'interface host-only** (`enp0s8`). Sinon il prend la carte de
-> la route par défaut — le NAT, `10.0.2.15`, identique sur toutes les VM — et les tunnels VXLAN sont
+> la route par défaut (le NAT, `10.0.2.15`, identique sur toutes les VM), et les tunnels VXLAN sont
 > cassés alors que la sortie Internet fonctionne encore, ce qui donne une panne de DNS très
 > déroutante.
 
@@ -582,7 +582,7 @@ make help           # liste les cibles
 ```
 
 `make validate-talos` génère la config dans un dossier temporaire, puis la passe à
-`talosctl validate --mode metal` : aucun risque pour `_out/` ni pour le cluster — contrairement à
+`talosctl validate --mode metal` : aucun risque pour `_out/` ni pour le cluster, contrairement à
 `FORCE=1 ./talos/cluster-up.sh`, qui régénère les secrets et casse un cluster vivant. Elle affiche
 aussi les versions utilisées, moyen le moins cher de confirmer que tes clés `lab.env` sont vraiment
 lues. `make validate-docs` construit la doc dans un dossier jetable et échoue si un lien `*.md` ou
@@ -596,18 +596,18 @@ appelant les mêmes cibles `make`, donc un contrôle ne peut pas passer en CI et
 
 > ℹ️ `validate-shell` et `validate-yaml` ne couvrent que les fichiers suivis par **ce** dépôt. Le
 > sous-module `_k8s/` est un pointeur unique, donc aucun de ses scripts ni manifestes n'est vérifié
-> ici — ils le sont dans la CI de k8s-playground.
+> ici ; ils le sont dans la CI de k8s-playground.
 
 ---
 
 ## 📄 10. Licence
 
-**Apache License 2.0** — voir
+**Apache License 2.0**. Voir
 [`LICENSE`](https://github.com/OPS-NC/Vagrant-Talos/blob/main/LICENSE). Utilise-le, modifie-le,
 redistribue-le, y compris commercialement, tant que tu conserves la notice de copyright et que tu
 signales tes modifications. **Aucune garantie** : c'est un lab, pas de production.
 
-Elle couvre ce que ce dépôt contient — le `Vagrantfile`, les scripts `talos/`, les patches de config
+Elle couvre ce que ce dépôt contient : le `Vagrantfile`, les scripts `talos/`, les patches de config
 et la documentation. Elle ne s'étend pas aux composants tiers que ces scripts téléchargent (Talos
 Linux, Cilium, Longhorn, Vault, Envoy Gateway…), ni au sous-module `_k8s/` :
 [k8s-playground](https://github.com/OPS-NC/k8s-playground) porte sa propre `LICENSE`.
