@@ -17,11 +17,13 @@ machine:
         vip:
           ip: 192.168.56.5
 
-cluster:
-  # etcd advertises and listens on the host-only network (not on the NAT IP).
-  etcd:
-    advertisedSubnets:
-      - 192.168.56.0/24
+---
+# etcd advertises and listens on the host-only network (not on the NAT IP).
+# Multi-document format (Talos >= 1.14): replaces the v1alpha1 `cluster.etcd` field.
+apiVersion: v1alpha1
+kind: EtcdMemberConfig
+advertisedSubnets:
+  - 192.168.56.0/24
 
 # NB: the CNI choice is NOT here — it is driven by a dedicated patch
 # (talos/cni-flannel.yaml by default, talos/cni-none.yaml for Cilium & co),

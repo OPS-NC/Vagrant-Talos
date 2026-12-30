@@ -16,7 +16,9 @@
 # which cluster-up.sh adds to the generated config when KUBE_PROXY_REPLACEMENT=true
 # (the lab default). Two intents, two patches — this file would otherwise be wrong
 # for KUBE_PROXY_REPLACEMENT=false.
-cluster:
-  network:
-    cni:
-      name: none
+#
+# Multi-document format (Talos >= 1.14): "no CNI" is expressed by DELETING the Flannel
+# document that `talosctl gen config` generates; it replaces `cluster.network.cni.name: none`.
+apiVersion: v1alpha1
+kind: KubeFlannelCNIConfig
+$patch: delete

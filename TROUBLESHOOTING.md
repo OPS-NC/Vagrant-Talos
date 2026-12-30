@@ -249,7 +249,7 @@ the addon's own page on <https://ops-nc.github.io/k8s-playground/>.
 ### There is no `kube-proxy` DaemonSet
 
 **Expected**, and it is the lab default: `KUBE_PROXY_REPLACEMENT=true` makes `cluster-up.sh` add
-`talos/patch-no-kube-proxy.yaml` (`cluster.proxy.disabled: true`), so the bootstrap renders no
+`talos/patch-no-kube-proxy.yaml` (`KubeProxyConfig.enabled: false`), so the bootstrap renders no
 kube-proxy manifest and Cilium serves the Services in eBPF.
 
 ```bash

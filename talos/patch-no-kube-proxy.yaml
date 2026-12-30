@@ -1,7 +1,7 @@
 # Patch applied to the control planes ONLY, and only when KUBE_PROXY_REPLACEMENT=true
 # (the lab default — see lab.env.example).
 #
-# `cluster.proxy.disabled: true` tells the Talos bootstrap NOT to render the kube-proxy
+# `KubeProxyConfig.enabled: false` tells the Talos bootstrap NOT to render the kube-proxy
 # manifest: the cluster comes up with NO service proxy at all. Cilium then takes the
 # Services over in eBPF (`kubeProxyReplacement=true`), which `./_k8s/platform-up.sh`
 # does at step [1/4]. Same intent, same variable and same default as the kubeadm sibling
@@ -22,8 +22,10 @@
 # `cni-cilium.yaml` stays correct for KUBE_PROXY_REPLACEMENT=false (Cilium on top of the
 # kube-proxy Talos installed).
 #
-# NB: control planes only. `cluster.proxy` is not part of a worker machine config — the
+# NB: control planes only. `KubeProxyConfig` is not part of a worker machine config — the
 # kube-proxy manifest is rendered by the bootstrap, on the control plane.
-cluster:
-  proxy:
-    disabled: true
+#
+# Multi-document format (Talos >= 1.14): replaces `cluster.proxy.disabled: true`.
+apiVersion: v1alpha1
+kind: KubeProxyConfig
+enabled: false

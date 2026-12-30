@@ -125,10 +125,10 @@ that is the guard to run after renaming a heading or adding a page.
   without editing those three files gives you a silently broken cluster.
 - **Three places carry the Talos version**: `Vagrantfile` (fallback default),
   `talos/cluster-up.sh` (fallback default) and `lab.env`. Both defaults are now aligned on
-  `v1.13.7` — keep them that way on every bump, and remember that `INSTALLER_IMAGE` (factory
+  `v1.15.0` — keep them that way on every bump, and remember that `INSTALLER_IMAGE` (factory
   image, tag included) overrides `TALOS_VERSION` for what actually lands on disk.
-- **The Kubernetes version is a FOURTH version axis** (`KUBERNETES_VERSION` in `lab.env`, empty
-  by default = whatever the `talosctl` binary ships). `cluster-up.sh` maps it to
+- **The Kubernetes version is a FOURTH version axis** (`KUBERNETES_VERSION` in `lab.env`,
+  pinned to `1.37.4` in the template; empty = whatever the `talosctl` binary ships). `cluster-up.sh` maps it to
   `talosctl gen config --kubernetes-version`, and it is read **only at generation time** — on a
   running cluster the tool is `talosctl upgrade-k8s`. Two traps: (1) `talosctl` validates the
   value **not at all** (it just templates image tags — even `9.99.99` and `abc` generate a
@@ -152,7 +152,7 @@ that is the guard to run after renaming a heading or adding a page.
   makes the next `up` create a VM **with no disk attached**, with an obscure install error.
 - **kube-proxy**: `KUBE_PROXY_REPLACEMENT=true` is the **default**, and it is read in the same
   two places as `CNI`. `cluster-up.sh` adds `talos/patch-no-kube-proxy.yaml`
-  (`cluster.proxy.disabled: true`) to the generated config, so the bootstrap renders **no
+  (`KubeProxyConfig.enabled: false`) to the generated config, so the bootstrap renders **no
   kube-proxy manifest**, and k8s-playground's `cilium-up.sh` installs Cilium with
   `kubeProxyReplacement=true` + `k8sServiceHost=<VIP>:6443` (mandatory: nothing provisions the
   apiserver ClusterIP any more). This aligns the lab with the kubeadm sibling, where the
@@ -160,7 +160,7 @@ that is the guard to run after renaming a heading or adding a page.
   (1) it **requires `CNI=cilium`** — `cluster-up.sh` AND `make validate-talos` refuse any other
   pair, because without kube-proxy and without a replacement no ClusterIP answers at all,
   CoreDNS included; (2) like `CNI` it is read **only at generation time**, and it is not a live
-  toggle — destroy, then rebuild; (3) it is a **control-plane** patch: `cluster.proxy` is not
+  toggle — destroy, then rebuild; (3) it is a **control-plane** patch: `KubeProxyConfig` is not
   part of a worker machine config. On Talos there is no `_out/cluster.env` to turn it into a
   detected fact, so `lab.env` and the real cluster can silently disagree — the ground truth is
   `kubectl -n kube-system get ds kube-proxy`.
@@ -169,7 +169,7 @@ that is the guard to run after renaming a heading or adding a page.
   `./_k8s/platform-up.sh` installs the CNI unless Talos already did. Note the two
   readers now live in **two repositories**: changing the default here means changing it in
   k8s-playground too. Only `flannel` is laid down by **Talos** at bootstrap time
-  (`cluster.network.cni`); `cilium` and `calico` go through `cni.name: none` then Helm. Any
+  (the `KubeFlannelCNIConfig` document); `cilium` and `calico` delete that document, then use Helm. Any
   manual `gen config` MUST include `--config-patch-control-plane @talos/cni-<CNI>.yaml` **and**
   `--install-image "$INSTALLER_IMAGE"` — without it the *classic* installer is laid down,
   without the iscsi extensions, and Longhorn fails later on `iscsiadm: not found`.

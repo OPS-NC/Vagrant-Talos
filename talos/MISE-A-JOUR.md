@@ -12,13 +12,24 @@ Référence au moment du test : Talos **v1.13.7**, Kubernetes **v1.36.2**, `CNI=
 
 > ⚠️ `talosctl` doit être **≥** la version cible : `talosctl version --client`.
 
+> ⚠️ **Le passage 1.13 → 1.14+ est cassant pour ce dépôt.** Deux choses ont changé en amont :
+> - `talosctl gen config` produit désormais une config **multi-documents**, et rejette les champs
+>   v1alpha1 qui les recouvrent (`cluster.network.cni`, `cluster.proxy`, `cluster.etcd`,
+>   `machine.kubelet`…). Les patches de `talos/` sont écrits au nouveau format : ils exigent
+>   `talosctl` **≥ 1.14**.
+> - `ghcr.io/siderolabs/installer` n'est **plus publiée** : toute image d'installation vient de
+>   l'Image Factory.
+>
+> L'ISO de `iso/` ne se rafraîchit jamais seule non plus : supprime-la quand `TALOS_VERSION`
+> change, sinon les VM démarrent sur l'ancienne.
+
 ## 🎯 1. Comment Talos se met à jour
 
 Talos n'a ni SSH ni gestionnaire de paquets : une montée de version **remplace l'image système** sur
 le disque, elle ne corrige rien en place.
 
 ```bash
-talosctl -n <ip-du-node> upgrade --image ghcr.io/siderolabs/installer:<vX.Y.Z>
+talosctl -n <ip-du-node> upgrade --image factory.talos.dev/metal-installer/<schematic>:<vX.Y.Z>
 ```
 
 La nouvelle image est écrite sur la partition inactive et le node redémarre dessus — **schéma A/B**,
@@ -35,20 +46,20 @@ Quatre références de version coexistent, et elles ne bougent **pas** ensemble 
 | Référence | Rôle | Pilotée par |
 |---|---|---|
 | ISO `metal-amd64.iso` | démarrage en mode maintenance, **avant** l'installation | `TALOS_VERSION` (`lab.env`) |
-| Image d'installation | version réellement **installée sur le disque** | `INSTALLER_IMAGE`, sinon `ghcr.io/siderolabs/installer:${TALOS_VERSION}` |
+| Image d'installation | version réellement **installée sur le disque** | `INSTALLER_IMAGE`, sinon `factory.talos.dev/metal-installer/<schematic par défaut>:${TALOS_VERSION}` |
 | Binaire `talosctl` | schéma de config généré, compatibilité des commandes | ton installation locale |
 | **Kubernetes** | images du control plane et du kubelet | `KUBERNETES_VERSION` (`lab.env`), sinon le défaut de `talosctl` |
 
 > ⚠️ **`INSTALLER_IMAGE` masque `TALOS_VERSION`.** `lab.env.example` pose une image **Image Factory**
-> dont le tag porte sa propre version (`factory.talos.dev/installer/<schematic>:v1.13.7`).
+> dont le tag porte sa propre version (`factory.talos.dev/metal-installer/<schematic>:v1.15.0`).
 > Incrémenter `TALOS_VERSION` seul ne change alors **que l'ISO** et le disque reste sur l'ancienne
 > version — les deux lignes doivent bouger ensemble, ainsi que les défauts de repli du `Vagrantfile`
-> et de `cluster-up.sh` (également sur `v1.13.7`), sinon un lab monté sans `lab.env` repart sur
+> et de `cluster-up.sh` (également sur `v1.15.0`), sinon un lab monté sans `lab.env` repart sur
 > l'ancienne version.
 
 > ☸️ **Kubernetes est le quatrième axe, indépendant des trois autres.** `KUBERNETES_VERSION` devient
 > `talosctl gen config --kubernetes-version` ; laissée vide, elle retombe sur ce que livre le binaire
-> `talosctl` (`v1.36.2` pour `talosctl v1.13.7`). Elle n'est lue qu'**à la génération de la config**
+> `talosctl` (`v1.38.0` pour `talosctl v1.15.0`). Elle n'est lue qu'**à la génération de la config**
 > — sur un cluster **vivant**, c'est `upgrade-k8s` qui travaille (§4). Rien ne valide la valeur : une
 > version hors de l'écart supporté par Talos se traduit par un `ErrImagePull` sur les pods statiques.
 
@@ -69,7 +80,7 @@ talosctl -n 192.168.56.10 -e 192.168.56.10 etcd status   # 3 membres sains
 
 ```bash
 NEW=v1.14.x                                    # version cible
-IMG=ghcr.io/siderolabs/installer:${NEW}        # ⚠️ voir le §5 si les nodes portent des extensions
+IMG=factory.talos.dev/metal-installer/376567988ad370138ad8b2698212367b8edcb69b5fd68c80be1f2ec7d603b4ba:${NEW}        # ⚠️ voir le §5 si les nodes portent des extensions
 
 # a) Workers, un par un
 for ip in 101 102 103 104 105; do
@@ -129,7 +140,7 @@ SCHEMATIC_ID=$(curl -sX POST --data-binary @_k8s/longhorn/schematic.yaml \
   https://factory.talos.dev/schematics -H "Content-Type: application/yaml" | jq -r .id)
 
 talosctl -n 192.168.56.101 -e 192.168.56.10 upgrade \
-  --image factory.talos.dev/installer/${SCHEMATIC_ID}:v1.13.7 --preserve --wait
+  --image factory.talos.dev/metal-installer/${SCHEMATIC_ID}:v1.15.0 --preserve --wait
 
 talosctl -n 192.168.56.101 get extensions      # iscsi-tools + util-linux-tools présents
 ```

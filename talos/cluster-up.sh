@@ -67,11 +67,13 @@ CNI="${CNI:-cilium}"
 KUBE_PROXY_REPLACEMENT="${KUBE_PROXY_REPLACEMENT:-true}"
 # Talos version = ISO (Vagrant) AND the installer image pinned below: without that
 # pin, the INSTALLED version followed the talosctl binary (skew with the ISO).
-TALOS_VERSION="${TALOS_VERSION:-v1.13.7}"
-INSTALLER_IMAGE="${INSTALLER_IMAGE:-ghcr.io/siderolabs/installer:${TALOS_VERSION}}"
+TALOS_VERSION="${TALOS_VERSION:-v1.15.0}"
+# Fallback = Image Factory, default schematic (no extension): since Talos 1.14 the
+# `ghcr.io/siderolabs/installer` image is no longer published.
+INSTALLER_IMAGE="${INSTALLER_IMAGE:-factory.talos.dev/metal-installer/376567988ad370138ad8b2698212367b8edcb69b5fd68c80be1f2ec7d603b4ba:${TALOS_VERSION}}"
 # Kubernetes version — INDEPENDENT of the Talos version (see talos/UPGRADE.md §2).
-# Empty (the default) = whatever the talosctl binary ships (v1.36.2 for talosctl
-# v1.13.7); set, it pins the control-plane images (kube-apiserver, -scheduler,
+# Empty (the default) = whatever the talosctl binary ships (v1.38.0 for talosctl
+# v1.15.0); set, it pins the control-plane images (kube-apiserver, -scheduler,
 # -controller-manager, kube-proxy) AND the kubelet image. A leading `v` is tolerated,
 # to stay consistent with TALOS_VERSION.
 KUBERNETES_VERSION="${KUBERNETES_VERSION:-}"
@@ -176,7 +178,7 @@ if [ "${FORCE:-0}" = "1" ] || [ ! -f "${OUT}/controlplane.yaml" ]; then
   # The flag is added ONLY when the version is requested, and that is NOT cosmetic:
   # `--kubernetes-version ""` returns no error, but generates a config where the
   # `image:` fields of the control plane and of the kubelet are COMMENTED OUT — so no
-  # image is pinned. No flag = talosctl's default, explicitly pinned (v1.36.2 on 1.13.7).
+  # image is pinned. No flag = talosctl's default, explicitly pinned (v1.38.0 on 1.15.0).
   k8s_args=()
   if [ -n "$KUBERNETES_VERSION" ]; then
     k8s_args+=(--kubernetes-version "${KUBERNETES_VERSION#v}")

@@ -39,7 +39,7 @@ end
 
 # Default ALIGNED with the one in talos/cluster-up.sh: without lab.env, the two files
 # used to fall back to different versions (ISO v1.13.5 / installer v1.13.7).
-TALOS_VERSION  = ENV["TALOS_VERSION"] || "v1.13.7"   # https://github.com/siderolabs/talos/releases
+TALOS_VERSION  = ENV["TALOS_VERSION"] || "v1.15.0"   # https://github.com/siderolabs/talos/releases
 
 CONTROL_PLANES = (ENV["CONTROL_PLANES"] || 3).to_i   # 1 = single node; 3 = HA (with VIP)
 WORKERS        = (ENV["WORKERS"] || 3).to_i          # number of workers

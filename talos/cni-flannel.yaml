@@ -10,10 +10,9 @@
 #
 # NB: rendered into the manifest at bootstrap. On an ALREADY running cluster, Talos does
 # not push the update by itself (see README §7); patch the DaemonSet by hand.
-cluster:
-  network:
-    cni:
-      name: flannel
-      flannel:
-        extraArgs:
-          - --iface-can-reach=192.168.56.1
+#
+# Multi-document format (Talos >= 1.14): replaces `cluster.network.cni.flannel`.
+apiVersion: v1alpha1
+kind: KubeFlannelCNIConfig
+extraArgs:
+  - --iface-can-reach=192.168.56.1

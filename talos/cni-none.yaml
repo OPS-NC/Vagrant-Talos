@@ -9,7 +9,9 @@
 # CNI=cilium, so with `CNI=none` kube-proxy is always the one Talos installed. If you
 # lay down a CNI that replaces it yourself, apply that patch by hand and install your CNI
 # with kubeProxyReplacement=true + k8sServiceHost=<VIP> k8sServicePort=6443.
-cluster:
-  network:
-    cni:
-      name: none
+#
+# Multi-document format (Talos >= 1.14): "no CNI" is expressed by DELETING the Flannel
+# document that `talosctl gen config` generates; it replaces `cluster.network.cni.name: none`.
+apiVersion: v1alpha1
+kind: KubeFlannelCNIConfig
+$patch: delete

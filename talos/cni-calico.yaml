@@ -10,12 +10,14 @@
 # `EXTERNAL-IP <pending>` and no lab UI is reachable.
 # See _k8s/calico/README.md for the procedure.
 #
-# The Calico `IPPool` must cover the same CIDR as `cluster.network.podSubnets`
+# The Calico `IPPool` must cover the same CIDR as `KubeNetworkConfig.podSubnets`
 # (Talos default: 10.244.0.0/16) — that is set in _k8s/calico/installation.yaml.
 #
 # Normal consequence: between the bootstrap and the Calico install, the nodes stay
 # `NotReady`. That is not an error.
-cluster:
-  network:
-    cni:
-      name: none
+#
+# Multi-document format (Talos >= 1.14): "no CNI" is expressed by DELETING the Flannel
+# document that `talosctl gen config` generates; it replaces `cluster.network.cni.name: none`.
+apiVersion: v1alpha1
+kind: KubeFlannelCNIConfig
+$patch: delete

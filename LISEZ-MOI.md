@@ -66,7 +66,7 @@ vide `pace/empty` sont gérés par le `Vagrantfile`.
 > configuration généré, et un écart avec l'ISO produit des erreurs obscures. Pour l'épingler plutôt
 > que de prendre la dernière :
 > ```bash
-> curl -Lo /tmp/talosctl https://github.com/siderolabs/talos/releases/download/v1.13.7/talosctl-linux-amd64
+> curl -Lo /tmp/talosctl https://github.com/siderolabs/talos/releases/download/v1.15.0/talosctl-linux-amd64
 > sudo install -m 0755 /tmp/talosctl /usr/local/bin/talosctl
 > ```
 
@@ -125,7 +125,7 @@ cp lab.env.example lab.env
 
 | Variable | Défaut | Rôle |
 |---|---|---|
-| `TALOS_VERSION` | `v1.13.7` | ISO de démarrage **et** image d'installation |
+| `TALOS_VERSION` | `v1.15.0` | ISO de démarrage **et** image d'installation |
 | `INSTALLER_IMAGE` | image Image Factory | installeur avec extensions (iscsi, pour Longhorn) |
 | `KUBERNETES_VERSION` | *(vide → celle de `talosctl`)* | version de Kubernetes du cluster |
 | `CONTROL_PLANES` | `3` | `1` = simple, `3` = HA avec VIP |
@@ -159,16 +159,16 @@ pas pour les addons de données (Longhorn réplique ×3, `observability/` veut d
 > `.20`/`.30` jamais créés. Pour surcharger à la volée, passe la variable aux **deux** commandes.
 
 > 💡 **Crée `lab.env` quand même.** Sans lui, les deux lecteurs retombent sur leurs défauts internes,
-> alignés sur `v1.13.7` et `CNI=cilium`, mais tu perds l'image d'installation Image Factory
+> alignés sur `v1.15.0` et `CNI=cilium`, mais tu perds l'image d'installation Image Factory
 > (extensions iscsi), et avec elle Longhorn. Garde `CNI` et `KUBE_PROXY_REPLACEMENT` cohérents avec
 > ce que tu veux vraiment : `cluster-up.sh` décide ce que Talos pose au bootstrap,
 > `platform-up.sh` décide ce que Helm installe ensuite, et deux valeurs qui divergent donnent deux
 > CNI concurrents ou un cluster sans aucun routage de Services.
 
-> ☸️ **La version de Kubernetes ne suit pas celle de Talos.** Laissée vide (le défaut du modèle), le
-> cluster tourne sur la version que livre le binaire `talosctl` local (`v1.36.2` pour
-> `talosctl v1.13.7`), qui est toujours une version supportée par Talos. Mets
-> `KUBERNETES_VERSION=1.36.3` pour l'épingler (un `v` en tête est toléré) ; `cluster-up.sh` en fait
+> ☸️ **La version de Kubernetes ne suit pas celle de Talos.** Le modèle épingle
+> `KUBERNETES_VERSION=1.37.4`. Laissée vide, le cluster tourne sur la version que livre le binaire `talosctl` local (`v1.38.0` pour
+> `talosctl v1.15.0`), qui est toujours une version supportée par Talos. Un `v` en
+> tête est toléré ; `cluster-up.sh` en fait
 > un `gen config --kubernetes-version`, qui épingle les images du control plane et celle du kubelet.
 > Deux pièges : **rien ne valide la valeur** (`gen config` ne fait que templater des tags d'image,
 > donc une version qui n'existe pas produit une config qui valide parfaitement puis laisse les pods
@@ -484,7 +484,7 @@ la discovery, **sans** rejouer `bootstrap`.
 - **VIP / HA** → `talos/patch-cp.yaml` pose une VIP partagée entre control planes (élection par
   etcd), pour que l'endpoint du kube-apiserver reste stable quand un CP tombe. C'est aussi ce sur
   quoi Cilium est pointé (`k8sServiceHost`) une fois kube-proxy parti.
-- **Pas de kube-proxy** → `talos/patch-no-kube-proxy.yaml` pose `cluster.proxy.disabled: true`, donc
+- **Pas de kube-proxy** → `talos/patch-no-kube-proxy.yaml` pose `KubeProxyConfig.enabled: false`, donc
   le bootstrap ne rend aucun manifeste kube-proxy et Cilium sert les Services en eBPF (§8).
 - **Discovery en ligne** → `talos/patch-all.yaml` active `discovery.talos.dev` et **désactive** le
   registre `kubernetes`, déprécié et incompatible avec Kubernetes ≥ 1.32.
@@ -501,8 +501,8 @@ Références : [Talos Linux](https://www.talos.dev/) ·
 ## 🌐 8. CNI : Cilium, Calico ou Flannel
 
 `CNI` (dans `lab.env`) exprime une **intention**, lue à deux endroits : `talos/cluster-up.sh`
-applique le patch `talos/cni-<CNI>.yaml`, qui remplit `cluster.network.cni` dans la config du
-control plane, et `./_k8s/platform-up.sh` installe le CNI via Helm dans tous les cas sauf flannel,
+applique le patch `talos/cni-<CNI>.yaml`, qui garde ou supprime le document `KubeFlannelCNIConfig` de la
+config du control plane, et `./_k8s/platform-up.sh` installe le CNI via Helm dans tous les cas sauf flannel,
 que **Talos** pose lui-même au `bootstrap`, sans `kubectl`, depuis un manifeste interne.
 
 | `CNI=` | Patch Talos | Qui installe | IP de `LoadBalancer` | Couche `_k8s/` |
@@ -528,7 +528,7 @@ l'équivalent est `kubeadm init --skip-phases=addon/kube-proxy` :
 
 | `KUBE_PROXY_REPLACEMENT=` | Bootstrap Talos | Services servis par |
 |---|---|---|
-| **`true`** *(défaut)* | `cluster.proxy.disabled: true` — aucun DaemonSet kube-proxy | Cilium, en eBPF |
+| **`true`** *(défaut)* | `KubeProxyConfig.enabled: false` — aucun DaemonSet kube-proxy | Cilium, en eBPF |
 | `false` | Talos installe kube-proxy comme d'habitude | kube-proxy (iptables), Cilium au-dessus |
 
 ```bash
