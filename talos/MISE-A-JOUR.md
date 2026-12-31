@@ -37,7 +37,7 @@ donc un démarrage raté **revient en arrière** automatiquement (rollback manue
 `talosctl -n <ip> rollback`). La montée préserve etcd et la config machine. La partition `EPHEMERAL`
 (`/var`) est conservée **sauf** sans `--preserve` sur un node unique ; en HA tu peux effacer un node
 et laisser etcd le reconstruire depuis le quorum, mais pour un node qui **stocke des données**
-(Longhorn → `/var/lib/longhorn`) : **toujours `--preserve`**.
+(Longhorn → `/var/mnt/longhorn`) : **toujours `--preserve`**.
 
 ## 🔢 2. Le modèle de versions de ce lab
 
@@ -179,7 +179,7 @@ Deux pièges rencontrés en route :
    un CP, sur un CP **autre** que la cible.
 2. **Vidange bloquée sur Longhorn.** Le PodDisruptionBudget d'`instance-manager` bloque l'éviction et
    la vidange court jusqu'à `--drain-timeout` (5 min). Sur un lab, `--drain=false` (redémarrage
-   direct ; `--preserve` garde `/var/lib/longhorn` et Longhorn reconstruit les répliques au retour du
+   direct ; `--preserve` garde `/var/mnt/longhorn` et Longhorn reconstruit les répliques au retour du
    node). En production : règle la *node drain policy* de Longhorn.
 
 ## ✅ 7. Après la montée de version

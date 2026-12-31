@@ -36,7 +36,7 @@ The new image is written to the inactive partition and the node reboots onto it 
 a failed boot **rolls back** automatically (manual rollback: `talosctl -n <ip> rollback`). The
 upgrade preserves etcd and the machine config. The `EPHEMERAL` partition (`/var`) is kept **except**
 without `--preserve` on a single node; in HA you can wipe a node and let etcd rebuild from the
-quorum, but for a node that **stores data** (Longhorn → `/var/lib/longhorn`): **always
+quorum, but for a node that **stores data** (Longhorn → `/var/mnt/longhorn`): **always
 `--preserve`**.
 
 ## 🔢 2. The version model in this lab
@@ -177,7 +177,7 @@ Two pitfalls hit along the way:
    at a CP **other** than the target.
 2. **Drain stuck on Longhorn.** The `instance-manager` PodDisruptionBudget blocks eviction and the
    drain runs until `--drain-timeout` (5 min). On a lab, `--drain=false` (straight reboot;
-   `--preserve` keeps `/var/lib/longhorn` and Longhorn rebuilds the replicas when the node returns).
+   `--preserve` keeps `/var/mnt/longhorn` and Longhorn rebuilds the replicas when the node returns).
    In production: tune Longhorn's *node drain policy*.
 
 ## ✅ 7. After the upgrade

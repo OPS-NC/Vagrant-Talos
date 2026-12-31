@@ -253,9 +253,9 @@ that is the guard to run after renaming a heading or adding a page.
 - **Dashboard `KUBERNETES: n/a`**: normal in maintenance mode (the `KubeletSpec` resource only
   exists after `apply-config`). Nothing to fix.
 - **`_k8s/longhorn/patch-longhorn.yaml` is NOT applied by `cluster-up.sh`** (which only passes
-  `patch-all`, `patch-cp` and `cni-*`): the rshared mount of `/var/lib/longhorn` is applied by
+  `patch-all`, `patch-cp` and `cni-*`): the `longhorn` user volume (`/var/mnt/longhorn`) is applied by
   `_k8s/longhorn/longhorn-up.sh`, to the workers, right before the chart. A freshly bootstrapped
-  cluster therefore has **no** `extraMounts` — see the `longhorn/` page of k8s-playground. That
+  cluster therefore has **no** user volume — see the `longhorn/` page of k8s-playground. That
   script, its `schematic.yaml` and its `patch-longhorn.yaml` moved into the submodule with the
   rest of the layer; the `talos/UPGRADE.md` commands still reference them at `_k8s/longhorn/…`,
   which only resolves once the submodule is checked out.
