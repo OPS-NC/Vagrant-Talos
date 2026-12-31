@@ -53,6 +53,11 @@ VIP          = ENV["VIP"] || "#{NETWORK}.5"      # Kubernetes API VIP (HA)
 HOST_IP      = "#{NETWORK}.1"                     # host-only gateway
 DISK_SIZE_MB = 20480                             # install disk per node (20 GB)
 
+# Optional second disk per WORKER, dedicated to Longhorn (0 = none). The VDI is dynamic: it
+# only takes on the host what is written to it, but it CAN grow to its full size.
+WK_DATA_DISK_GB  = (ENV["WK_DATA_DISK_GB"] || 0).to_i
+WK_DATA_DISK_DIR = ENV["WK_DATA_DISK_DIR"].to_s.strip   # empty = .vagrant/talos-disks
+
 # Host-only addressing scheme (defined in lab.env):
 #   control plane i -> NETWORK.(CP_IP_START + (i-1)*CP_IP_STEP)  => .10, .20, .30, ...
 #   worker       i  -> NETWORK.(WK_IP_START + (i-1)*WK_IP_STEP)  => .101, .102, .103, ...
@@ -61,6 +66,7 @@ WK_IP_START = (ENV["WK_IP_START"] || 101).to_i ; WK_IP_STEP = (ENV["WK_IP_STEP"]
 
 ISO_PATH   = File.join(__dir__, "iso", "metal-amd64.iso")
 DISKS_DIR  = File.join(__dir__, ".vagrant", "talos-disks")
+DATA_DISKS_DIR = WK_DATA_DISK_DIR.empty? ? DISKS_DIR : File.expand_path(WK_DATA_DISK_DIR, __dir__)
 
 ##############################################################################
 # Building the node list
@@ -235,6 +241,7 @@ Vagrant.configure("2") do |config|
     t.run  = host_inline(<<~SH)
       set -e
       mkdir -p "#{File.dirname(ISO_PATH)}" "#{DISKS_DIR}"
+      #{%(mkdir -p "#{DATA_DISKS_DIR}") if WK_DATA_DISK_GB > 0}
       if [ ! -f "#{ISO_PATH}" ]; then
         echo "[talos] Downloading metal-amd64.iso (#{TALOS_VERSION})..."
         curl -fL --progress-bar -o "#{ISO_PATH}" \
@@ -263,6 +270,7 @@ Vagrant.configure("2") do |config|
 
   servers.each do |s|
     disk_path = File.join(DISKS_DIR, "#{s[:name]}.vdi")
+    data_disk_path = File.join(DATA_DISKS_DIR, "#{s[:name]}-data.vdi")
 
     config.vm.define s[:name] do |node|
       node.vm.communicator = "dummy"
@@ -303,17 +311,32 @@ Vagrant.configure("2") do |config|
                         "--port", "1", "--device", "0", "--type", "dvddrive", "--medium", ISO_PATH]
         end
 
+        # Data disk of the workers (Longhorn), on SATA port 2. Outside of the sentinel above on
+        # purpose: an EXISTING worker gets it on its next `vagrant up`/`reload`. Resizing the
+        # port count and re-attaching the same medium are both idempotent.
+        if s[:role] == "worker" && WK_DATA_DISK_GB > 0
+          vb.customize ["storagectl", :id, "--name", "SATA", "--portcount", "3"]
+          unless File.exist?(data_disk_path)
+            vb.customize ["createmedium", "disk", "--filename", data_disk_path,
+                          "--size", (WK_DATA_DISK_GB * 1024).to_s, "--format", "VDI"]
+          end
+          vb.customize ["storageattach", :id, "--storagectl", "SATA",
+                        "--port", "2", "--device", "0", "--type", "hdd", "--medium", data_disk_path]
+        end
+
         # Boot: disk first (after install), DVD as a fallback (first boot)
         vb.customize ["modifyvm", :id, "--boot1", "disk", "--boot2", "dvd",
                       "--boot3", "none", "--boot4", "none"]
       end
 
-      # Clean up the dedicated disk on destroy.
+      # Clean up the dedicated disks on destroy (the data disk only exists on workers).
       node.trigger.after :destroy do |t|
         t.name = "Disk cleanup #{s[:name]}"
         t.run  = host_inline(<<~SH)
           VBoxManage closemedium disk "#{disk_path}" --delete >/dev/null 2>&1 || true
           rm -f "#{disk_path}"
+          VBoxManage closemedium disk "#{data_disk_path}" --delete >/dev/null 2>&1 || true
+          rm -f "#{data_disk_path}"
         SH
       end
     end

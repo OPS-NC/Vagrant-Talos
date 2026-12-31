@@ -131,6 +131,8 @@ cp lab.env.example lab.env
 | `WORKERS` | `3` | number of workers |
 | `CP_MEM` / `CP_CPU` | `4096` / `2` | control plane resources — **never below `3072`**: etcd |
 | `WK_MEM` / `WK_CPU` | `2048` / `2` | worker resources |
+| `WK_DATA_DISK_GB` | `0` | second disk per worker for Longhorn, in GB (`0` = none) |
+| `WK_DATA_DISK_DIR` | *(empty → `.vagrant/talos-disks`)* | host directory of those disks |
 | `CNI` | `cilium` | `cilium`, `calico`, `flannel` or `none` (§8) |
 | `KUBE_PROXY_REPLACEMENT` | `true` | eBPF replacement of kube-proxy — **requires `CNI=cilium`** (§8) |
 | `LAB_DOMAIN` | `talos.lab.example.io` | UI domain (`*.<domain>`: wildcard TLS + `HTTPRoute`) |
@@ -151,6 +153,16 @@ Read by `cluster-up.sh` but absent from the template (all have a default): `VIP`
 of disk. A 16 GB host cannot run it: drop to `CONTROL_PLANES=1` / `WORKERS=1` (~6 GB), enough for
 Talos itself and `platform-up.sh`, but not for the data addons (Longhorn replicates ×3,
 `observability/` wants 4 GB control planes).
+
+**Adding the Longhorn disk to a running lab**: set `WK_DATA_DISK_GB` in `lab.env`, then restart the
+workers **one at a time**, waiting for the Longhorn volumes to be `healthy` again in between:
+
+```bash
+talosctl -n 192.168.56.101 shutdown && vagrant up talos-w1   # then .102 / talos-w2, …
+./_k8s/longhorn/longhorn-up.sh                               # mounts and registers the disks
+```
+
+`vagrant destroy` deletes these disks **and their data**, like the install disks.
 
 > ⚠️ **Edit the file rather than exporting the variable.** `CONTROL_PLANES=1 vagrant up` affects
 > `vagrant` only: `cluster-up.sh` re-reads `lab.env` and would wait for control planes `.20`/`.30`
